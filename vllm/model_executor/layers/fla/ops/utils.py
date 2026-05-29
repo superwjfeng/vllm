@@ -7,7 +7,6 @@
 # the following copyright notice:
 # Copyright (c) 2023-2025, Songlin Yang, Yu Zhang
 # ruff: noqa: E501
-import contextlib
 import functools
 import logging
 import os
@@ -19,6 +18,7 @@ import torch
 
 from vllm.platforms import current_platform
 from vllm.triton_utils import triton
+from vllm.utils.torch_utils import accelerator_device_index
 
 logger = logging.getLogger(__name__)
 
@@ -106,10 +106,8 @@ def input_guard(fn: Callable[..., torch.Tensor]) -> Callable[..., torch.Tensor]:
                     tensor = value
                     break
 
-        if tensor is not None:
-            ctx = torch.accelerator.device_index(tensor.device.index)
-        else:
-            ctx = contextlib.nullcontext()
+        ctx = accelerator_device_index(
+            tensor.device.index if tensor is not None else None)
 
         with ctx:
             return fn(*contiguous_args, **contiguous_kwargs)

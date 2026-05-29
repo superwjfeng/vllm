@@ -710,9 +710,57 @@ def aux_stream() -> torch.cuda.Stream | None:
     from vllm.platforms import current_platform
 
     if _aux_stream is None and current_platform.is_cuda_alike():
-        _aux_stream = torch.cuda.Stream()
+        torch_device_fn = getattr(current_platform, "torch_device_fn",
+                                  torch.cuda)
+        _aux_stream = torch_device_fn.Stream()
 
     return _aux_stream
+
+
+def accelerator_device_index(device_index: int | None):
+    if device_index is None:
+        return contextlib.nullcontext()
+
+    device_index_ctx = getattr(torch.accelerator, "device_index", None)
+    if device_index_ctx is not None:
+        return device_index_ctx(device_index)
+
+    set_device_index = getattr(torch.accelerator, "set_device_index", None)
+    current_device_index = getattr(torch.accelerator, "current_device_index",
+                                   None)
+    if set_device_index is not None and current_device_index is not None:
+
+        @contextlib.contextmanager
+        def _ctx():
+            previous_device_index = current_device_index()
+            set_device_index(device_index)
+            try:
+                yield
+            finally:
+                set_device_index(previous_device_index)
+
+        return _ctx()
+
+    from vllm.platforms import current_platform
+
+    torch_device_fn = getattr(current_platform, "torch_device_fn", torch.cuda)
+    device_ctx = getattr(torch_device_fn, "device", None)
+    if device_ctx is not None:
+        return device_ctx(device_index)
+
+    return contextlib.nullcontext()
+
+
+def accelerator_empty_cache() -> None:
+    empty_cache = getattr(torch.accelerator, "empty_cache", None)
+    if empty_cache is not None:
+        empty_cache()
+        return
+
+    from vllm.platforms import current_platform
+
+    torch_device_fn = getattr(current_platform, "torch_device_fn", torch.cuda)
+    torch_device_fn.empty_cache()
 
 
 def weak_ref_tensor(tensor: Any) -> Any:

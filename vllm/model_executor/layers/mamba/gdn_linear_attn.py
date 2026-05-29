@@ -60,6 +60,7 @@ from vllm.utils.torch_utils import (
     LayerNameType,
     _encode_layer_name,
     _resolve_layer_name,
+    accelerator_empty_cache,
     direct_register_custom_op,
 )
 from vllm.v1.attention.backends.gdn_attn import GDNAttentionMetadata
@@ -747,7 +748,7 @@ class GatedDeltaNetAttention(PluggableLayer, MambaBase):
         finally:
             del dummy_mixed_qkv, q, k, v, dummy_a, dummy_b, g, beta, state, cu_seqlens
 
-        torch.accelerator.empty_cache()
+        accelerator_empty_cache()
 
     def _forward_core(
         self,
